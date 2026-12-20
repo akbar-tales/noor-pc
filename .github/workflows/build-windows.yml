@@ -5,13 +5,22 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Noor 500 files kholo
+      - name: Noor files kholo
         shell: pwsh
-        run: if (Test-Path noor-500.zip) { Expand-Archive -Force noor-500.zip . }
+        run: if (Test-Path Noor_Voice_Order.zip) { Expand-Archive -Force Noor_Voice_Order.zip . } elseif (Test-Path noor-500.zip) { Expand-Archive -Force noor-500.zip . }
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install pyinstaller pyttsx3 SpeechRecognition PyAudio Pillow
-      - run: pyinstaller --onefile --windowed --name NoorAssistant --collect-submodules actions --collect-submodules core --collect-submodules providers --collect-submodules memory --collect-submodules gui --collect-submodules dashboard --collect-submodules agents noor_pc.py
+      - run: pip install pyinstaller pyttsx3 SpeechRecognition PyAudio Pillow edge-tts comtypes
+      - name: Build exe
+        shell: pwsh
+        run: |
+          $collect = @('actions','core','providers','memory','gui','dashboard','agents','commands','services','ui','pyttsx3','edge_tts') | Where-Object { ($_ -in @('pyttsx3','edge_tts')) -or (Test-Path $_) }
+          $pyiArgs = @('--onefile','--windowed','--name','NoorAssistant')
+          if (Test-Path config/noor.ico) { $pyiArgs += @('--icon','config/noor.ico') }
+          if (Test-Path config) { $pyiArgs += @('--add-data','config;config') }
+          foreach ($pkg in $collect) { $pyiArgs += @('--collect-submodules',$pkg) }
+          $pyiArgs += @('--hidden-import','comtypes','--hidden-import','win32com.client','--hidden-import','pyttsx3.drivers','--hidden-import','pyttsx3.drivers.sapi5','--hidden-import','speech_recognition','--hidden-import','pyaudio','noor_pc.py')
+          pyinstaller @pyiArgs
       - name: NSIS installer
         run: |
           choco install nsis -y
