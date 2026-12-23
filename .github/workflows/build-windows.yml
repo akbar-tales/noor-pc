@@ -27,8 +27,11 @@ jobs:
           $exeName = 'Sona'
           if (Test-Path installer.nsi) {
             $nsi = Get-Content installer.nsi -Raw
+            Write-Host "--- installer.nsi ---"
+            Write-Host $nsi
             if ($nsi -match 'dist\\([A-Za-z0-9 _.-]+)\.exe') { $exeName = $Matches[1] }
           }
+          if (Test-Path requirements.txt) { Write-Host "--- requirements.txt ---"; Get-Content requirements.txt }
           Write-Host "Entry point: $($main.Name)  Exe name: $exeName"
           "MAIN_PY=$($main.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append
           "EXE_NAME=$exeName" | Out-File -FilePath $env:GITHUB_ENV -Append
@@ -44,7 +47,9 @@ jobs:
         shell: pwsh
         run: |
           $pyArgs = @('--onefile','--windowed','--name',$env:EXE_NAME)
-          Get-ChildItem .\* -File -Include *.png,*.jpg,*.jpeg,*.ico | ForEach-Object { $pyArgs += @('--add-data', "$($_.Name);.") }
+          Get-ChildItem .\* -File -Include *.png,*.jpg,*.jpeg,*.ico,*.html,*.css,*.js,*.json,*.wav,*.mp3 | ForEach-Object { $pyArgs += @('--add-data', "$($_.Name);.") }
+          foreach ($dir in 'sona_voice','assets','static','sounds','voice') { if (Test-Path $dir) { $pyArgs += @('--add-data', "$dir;$dir") } }
+          Write-Host "PyInstaller args: $($pyArgs -join ' ') $env:MAIN_PY"
           pyinstaller @pyArgs $env:MAIN_PY
       - name: NSIS installer
         shell: pwsh
