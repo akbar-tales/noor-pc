@@ -11,9 +11,27 @@ jobs:
           $zip = if (Test-Path sona-new.zip) { 'sona-new.zip' } else { 'sona-pc.zip' }
           Write-Host "Using $zip"
           Expand-Archive -Force $zip -DestinationPath src
-          $main = Get-ChildItem src -Recurse -Filter sona_pc.py | Select-Object -First 1
-          if (-not $main) { throw "sona_pc.py not found in $zip" }
-          Copy-Item -Recurse -Force (Join-Path $main.DirectoryName '*') .
+          Get-ChildItem src -Recurse | ForEach-Object { $_.FullName }
+          $installer = Get-ChildItem src -Recurse -Filter installer.nsi | Select-Object -First 1
+          $pyFiles = @(Get-ChildItem src -Recurse -Filter *.py)
+          if ($installer) { $root = $installer.DirectoryName }
+          elseif ($pyFiles.Count -gt 0) { $root = ($pyFiles | Sort-Object Length -Descending | Select-Object -First 1).DirectoryName }
+          else { throw "No Python files found in $zip" }
+          Write-Host "Project root: $root"
+          Copy-Item -Recurse -Force (Join-Path $root '*') .
+          $candidates = @(Get-ChildItem -File -Filter *.py | Where-Object { $_.Name -ne 'noor_pc.py' })
+          $candidates | ForEach-Object { Write-Host "Python candidate: $($_.Name) $($_.Length)" }
+          $main = $candidates | Where-Object { $_.Name -match '^(sona.*|main|app)\.py$' } | Sort-Object Length -Descending | Select-Object -First 1
+          if (-not $main) { $main = $candidates | Sort-Object Length -Descending | Select-Object -First 1 }
+          if (-not $main) { throw "No Python entry point found in $zip" }
+          $exeName = 'Sona'
+          if (Test-Path installer.nsi) {
+            $nsi = Get-Content installer.nsi -Raw
+            if ($nsi -match 'dist\\([A-Za-z0-9 _.-]+)\.exe') { $exeName = $Matches[1] }
+          }
+          Write-Host "Entry point: $($main.Name)  Exe name: $exeName"
+          "MAIN_PY=$($main.Name)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "EXE_NAME=$exeName" | Out-File -FilePath $env:GITHUB_ENV -Append
           Get-ChildItem
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
@@ -25,13 +43,19 @@ jobs:
       - name: Build exe
         shell: pwsh
         run: |
-          $pyArgs = @('--onefile','--windowed','--name','Sona')
+          $pyArgs = @('--onefile','--windowed','--name',$env:EXE_NAME)
           Get-ChildItem .\* -File -Include *.png,*.jpg,*.jpeg,*.ico | ForEach-Object { $pyArgs += @('--add-data', "$($_.Name);.") }
-          pyinstaller @pyArgs sona_pc.py
+          pyinstaller @pyArgs $env:MAIN_PY
       - name: NSIS installer
         shell: pwsh
         run: |
           choco install nsis -y --no-progress
           & "C:\Program Files (x86)\NSIS\makensis.exe" installer.nsi
+          Get-ChildItem *.exe
       - uses: actions/upload-artifact@v4
-        with: {name: sona-windows-setup, path: Sona_Setup.exe}
+        with:
+          name: sona-windows-setup
+          path: |
+            *_Setup.exe
+            *Setup.exe
+            *setup*.exe
