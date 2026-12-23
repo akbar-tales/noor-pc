@@ -8,13 +8,26 @@ jobs:
       - name: Unzip source
         shell: pwsh
         run: |
-          if (Test-Path sona-pc.zip) { Expand-Archive -Force sona-pc.zip -DestinationPath src; Copy-Item -Recurse -Force src\* . }
+          $zip = if (Test-Path sona-new.zip) { 'sona-new.zip' } else { 'sona-pc.zip' }
+          Write-Host "Using $zip"
+          Expand-Archive -Force $zip -DestinationPath src
+          $main = Get-ChildItem src -Recurse -Filter sona_pc.py | Select-Object -First 1
+          if (-not $main) { throw "sona_pc.py not found in $zip" }
+          Copy-Item -Recurse -Force (Join-Path $main.DirectoryName '*') .
+          Get-ChildItem
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - name: Install deps
-        run: pip install pyinstaller pyttsx3 SpeechRecognition PyAudio Pillow pyautogui
+        shell: pwsh
+        run: |
+          pip install pyinstaller pyttsx3 SpeechRecognition PyAudio Pillow pyautogui
+          if (Test-Path requirements.txt) { pip install -r requirements.txt }
       - name: Build exe
-        run: pyinstaller --onefile --windowed --name Sona --add-data "sona_hologram.png;." sona_pc.py
+        shell: pwsh
+        run: |
+          $pyArgs = @('--onefile','--windowed','--name','Sona')
+          Get-ChildItem .\* -File -Include *.png,*.jpg,*.jpeg,*.ico | ForEach-Object { $pyArgs += @('--add-data', "$($_.Name);.") }
+          pyinstaller @pyArgs sona_pc.py
       - name: NSIS installer
         shell: pwsh
         run: |
