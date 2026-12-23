@@ -14,7 +14,7 @@ jobs:
       - name: Install deps
         run: pip install pyinstaller pyttsx3 SpeechRecognition PyAudio Pillow pyautogui
       - name: Build exe
-        run: pyinstaller --onefile --windowed --name Sona sona_pc.py
+        run: pyinstaller --onefile --windowed --name Sona --add-data "sona_hologram.png;." sona_pc.py
       - name: NSIS installer
         shell: pwsh
         run: |
