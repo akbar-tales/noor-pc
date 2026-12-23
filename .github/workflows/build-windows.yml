@@ -1,20 +1,24 @@
-name: Build Noor Windows
+name: Build Sona Windows
 on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Noor files kholo
+      - name: Unzip source
         shell: pwsh
-        run: if (Test-Path noor-500.zip) { Expand-Archive -Force noor-500.zip . }
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: pip install pyinstaller pyttsx3 SpeechRecognition PyAudio Pillow edge-tts comtypes
-      - run: pyinstaller --onefile --windowed --name NoorAssistant --icon config/noor.ico --add-data "config;config" --collect-submodules actions --collect-submodules core --collect-submodules providers --collect-submodules memory --collect-submodules gui --collect-submodules dashboard --collect-submodules agents --collect-submodules pyttsx3 --collect-submodules edge_tts --hidden-import comtypes --hidden-import win32com.client noor_pc.py
-      - name: NSIS installer
         run: |
-          choco install nsis -y
+          if (Test-Path sona-pc.zip) { Expand-Archive -Force sona-pc.zip -DestinationPath src; Copy-Item -Recurse -Force src\* . }
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Install deps
+        run: pip install pyinstaller pyttsx3 SpeechRecognition PyAudio Pillow pyautogui
+      - name: Build exe
+        run: pyinstaller --onefile --windowed --name Sona sona_pc.py
+      - name: NSIS installer
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
           & "C:\Program Files (x86)\NSIS\makensis.exe" installer.nsi
       - uses: actions/upload-artifact@v4
-        with: {name: noor-windows-setup, path: Noor_Setup.exe}
+        with: {name: sona-windows-setup, path: Sona_Setup.exe}
